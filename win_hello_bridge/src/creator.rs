@@ -1,23 +1,27 @@
+use crate::sta::block_on_sta;
 use crate::FailureReason;
-use windows::Security::{
-    Credentials::{KeyCredentialCreationOption, KeyCredentialManager},
-    Cryptography::CryptographicBuffer,
+use windows::{
+    core::HSTRING,
+    Security::{
+        Credentials::{KeyCredentialCreationOption, KeyCredentialManager},
+        Cryptography::CryptographicBuffer,
+    },
 };
 
 pub(crate) fn create_public_key(key_name: &str) -> Result<String, FailureReason> {
     let public_key = {
-        let result = KeyCredentialManager::RequestCreateAsync(
-            key_name,
+        let result = block_on_sta(KeyCredentialManager::RequestCreateAsync(
+            &HSTRING::from(key_name),
             KeyCredentialCreationOption::FailIfExists,
-        )?
-        .get()?;
+        )?)?;
 
         match FailureReason::from_credential_status(result.Status()?, key_name) {
             Ok(()) => result
                 .Credential()?
                 .RetrievePublicKeyWithDefaultBlobType()?,
             Err(FailureReason::CredentialExists) => {
-                let result = KeyCredentialManager::OpenAsync(key_name)?.get()?;
+                let result =
+                    block_on_sta(KeyCredentialManager::OpenAsync(&HSTRING::from(key_name))?)?;
                 FailureReason::from_credential_status(result.Status()?, key_name)?;
                 result
                     .Credential()?
@@ -29,6 +33,6 @@ pub(crate) fn create_public_key(key_name: &str) -> Result<String, FailureReason>
 
     Ok(format!(
         "-----BEGIN PUBLIC KEY-----\n{}\n-----END PUBLIC KEY-----\n",
-        CryptographicBuffer::EncodeToBase64String(public_key)?
+        CryptographicBuffer::EncodeToBase64String(&public_key)?
     ))
 }

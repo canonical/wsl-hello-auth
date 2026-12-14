@@ -4,6 +4,7 @@ mod authenticator;
 mod creator;
 
 mod error;
+mod sta;
 pub(crate) use error::FailureReason;
 
 const AUTHENTICATOR: &str = "authenticator";
@@ -12,6 +13,12 @@ const MODES: [&str; 2] = [AUTHENTICATOR, CREATOR];
 
 fn main() {
     use std::io::{Read, Write};
+
+    // Windows Hello's UI only progresses on a pumped STA.
+if let Err(err) = sta::init_sta() {
+        eprintln!("failed to initialize Windows Runtime STA: {err}");
+        std::process::exit(1);
+    }
 
     let mut args = std::env::args();
 

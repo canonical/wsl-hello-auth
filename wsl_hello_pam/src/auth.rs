@@ -1,10 +1,9 @@
-use bindings::*;
+use crate::bindings::*;
 use libc::{c_char, c_int};
 use openssl;
 use openssl::hash::MessageDigest;
 use openssl::pkey::PKey;
 use openssl::sign::Verifier;
-use std::borrow::Cow;
 use std::ffi::{CStr, CString};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -41,7 +40,7 @@ pub fn pam_sm_authenticate(
     })
 }
 
-fn get_user(pamh: *mut pam_handle_t, prompt: Option<&str>) -> Result<Cow<str>, i32> {
+fn get_user(pamh: *mut pam_handle_t, prompt: Option<&str>) -> Result<String, i32> {
     let mut c_user: *const c_char = ptr::null();
     let tmp_prompt_str: CString;
     let c_prompt = match prompt {
@@ -58,7 +57,7 @@ fn get_user(pamh: *mut pam_handle_t, prompt: Option<&str>) -> Result<Cow<str>, i
     match err {
         PAM_SUCCESS => unsafe {
             let c_user_str = CStr::from_ptr(c_user);
-            Ok(c_user_str.to_string_lossy())
+            Ok(c_user_str.to_string_lossy().into_owned())
         },
         err => Err(err),
     }
@@ -88,7 +87,7 @@ impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match *self {
             ConfigError::Io(ref ioerr) => write!(f, "{}", ioerr),
-            ConfigError::Toml(_) => write!(f, "TOML format error"),
+            ConfigError::Toml(ref err) => write!(f, "TOML format error; {}", err),
             ConfigError::MissingField(ref field) => write!(f, "field: '{}' is not found", field),
             ConfigError::InvalidValueType(ref field) => {
                 write!(f, "field: '{}' has an invalid value type", field)
@@ -163,8 +162,8 @@ impl fmt::Display for HelloAuthenticationError {
                 _ => write!(f, "{}", err),
             },
             HelloAuthenticationError::Io(ref err) => write!(f, "{}", err),
-            HelloAuthenticationError::InvalidPublicKey(_) => {
-                write!(f, "the pem file of the public key is invalid")
+            HelloAuthenticationError::InvalidPublicKey(ref err) => {
+                write!(f, "the pem file of the public key is invalid; {}", err)
             }
             HelloAuthenticationError::AuthenticatorLaunchError(ref err) => {
                 write!(f, "cannot launch Windows Hello; {}", err)
@@ -179,6 +178,12 @@ impl fmt::Display for HelloAuthenticationError {
                 f,
                 "the result of signature verification of the credential is failure"
             ),
+            HelloAuthenticationError::GetUserError(ref code) => {
+                write!(f, "cannot get the user from PAM; error code {}", code)
+            }
+            HelloAuthenticationError::OpenSslError(ref err) => {
+                write!(f, "openssl error; {}", err)
+            }
             ref err => write!(f, "internal error; {:?}", err),
         }
     }
@@ -232,7 +237,7 @@ fn authenticate_via_hello(pamh: *mut pam_handle_t) -> Result<i32, HelloAuthentic
     fs::remove_file(challenge_tmpfile_path)?;
 
     match auth_res.status.code() {
-        Some(code) if code == 0 => { /* Success */ }
+        Some(0) => { /* Success */ }
         Some(_) => {
             return Err(HelloAuthenticationError::HelloAuthenticationFail(
                 String::from_utf8(auth_res.stdout)
