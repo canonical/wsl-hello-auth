@@ -27,6 +27,17 @@ jobs:
       - name: Run linters
         run: make lint
 
+  lint-windows:
+    name: "Run linters (Windows)"
+
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v2
+
+      - name: Run clippy
+        run: cargo clippy -p win_hello_bridge -- -D warnings
+
   build-pam-module:
     name: "Build PAM module"
 

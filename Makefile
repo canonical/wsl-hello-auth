@@ -40,6 +40,9 @@ release: all
 	cp install.sh pam-config $(RELEASE)/
 	tar cvzf $(RELEASE).tar.gz $(RELEASE)
 
+# The windows crate family (0.62+) cannot build on non-Windows hosts
+# (windows-future needs COM apartment internals), so clippy for
+# win_hello_bridge runs in CI on a windows runner instead.
 lint:
 	shellcheck install.sh
-	cargo clippy -- -D warnings
+	cargo clippy -p wsl_hello_pam -- -D warnings
