@@ -15,7 +15,10 @@ fn main() {
     use std::io::{Read, Write};
 
     // Windows Hello's UI only progresses on a pumped STA.
-    sta::init_sta().ok();
+if let Err(err) = sta::init_sta() {
+        eprintln!("failed to initialize Windows Runtime STA: {err}");
+        std::process::exit(1);
+    }
 
     let mut args = std::env::args();
 
