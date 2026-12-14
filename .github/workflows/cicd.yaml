@@ -65,6 +65,23 @@ jobs:
           path: build/pam_wsl_hello.so
           if-no-files-found: error
 
+  build-debian:
+    name: "Build Debian package"
+
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build Debian package
+        uses: canonical/desktop-engineering/gh-actions/common/build-debian@9bd60b1e5940c43159ea2c80952136f3efdc5cc6
+        with:
+          # The debian/rules build paths are tied to the distro rust
+          # toolchain (rust-1.93), so build in a resolute container.
+          docker-image: ubuntu:resolute
+          extra-source-build-script: |
+            /usr/lib/rust-1.93/bin/cargo vendor vendor > /dev/null
+
   build-windows-binary:
     name: "Build Windows binary"
 

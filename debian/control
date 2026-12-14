@@ -1,0 +1,46 @@
+Source: wsl-hello-auth
+Section: admin
+Priority: optional
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Original-Maintainer: Carlos Nihelton <carlos.nihelton@canonical.com>
+Rules-Requires-Root: no
+Build-Depends: debhelper-compat (= 13),
+ python3,
+ cargo-1.93:native (>= 1.93.1+dfsg-0ubuntu6),
+ rustc-1.93:native (>= 1.93.1+dfsg-0ubuntu6),
+ rust-1.93-src (>= 1.93.1+dfsg-0ubuntu6),
+ gcc-mingw-w64-x86-64,
+ libpam0g-dev
+Standards-Version: 4.7.4
+
+Package: libpam-wsl-hello-auth
+Architecture: amd64 arm64
+Depends: libpam0g (>= 1.4.0), libpam-runtime, ${misc:Depends}, ${shlibs:Depends}
+Description: PAM module authenticating WSL users with Windows Hello
+ pam_wsl_hello.so verifies a signature produced by the Windows Hello
+ credential provider on the Windows host, so WSL sudo can authenticate
+ with Windows Hello (face, fingerprint, or PIN) instead of the WSL
+ password.
+ .
+ The module reads the helper path and Windows mount point from
+ /etc/pam_wsl_hello/config and shells out to the WindowsHelloBridge.exe
+ helper shipped in the wsl-hello-auth-helper package.
+ .
+ Register the module with pam-auth-update (shipped entry defaults to
+ disabled so administrators opt in explicitly).
+
+Package: wsl-hello-auth-bridge
+Architecture: amd64 arm64
+Depends: ${misc:Depends}
+Description: Windows Hello credential helper executable (Windows PE)
+ WindowsHelloBridge.exe signs an authentication challenge with the
+ Windows Hello credential provider on the Windows host. The
+ libpam-wsl-hello-auth PAM module launches it on demand.
+ .
+ Cross-compiled from Rust source on Ubuntu buildds: the Windows
+ standard library is built from the rust-1.93 source package and the
+ binary is linked with the mingw-w64 toolchain.
+ .
+ See /usr/share/doc/wsl-hello-auth-helper/README for pointing
+ authenticator_path in /etc/pam_wsl_hello/config at the installed
+ binary.

@@ -1,0 +1,12 @@
+wsl-hello-auth (0.0.1-0ubuntu1~ppa1) resolute; urgency=medium
+
+  * Initial packaging of the wsl-hello-auth workspace:
+    - libpam-wsl-hello-auth: PAM module (pam_wsl_hello.so) built natively
+      per architecture, with an opt-in pam-auth-update entry.
+    - wsl-hello-auth-helper: Windows Hello PE helper (WindowsHelloBridge.exe)
+      cross-built with build-std and mingw-w64 on the distro rust-1.93
+      toolchain.
+  * Crates.io dependencies (including the OpenSSL sources required by the
+    vendored openssl feature) ride in the orig tarball for offline buildds.
+
+ -- Carlos Nihelton <cnihelton@ubuntu.com>  Mon, 14 Dec 2026 18:38:42 +0000

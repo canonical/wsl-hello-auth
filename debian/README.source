@@ -1,0 +1,39 @@
+wsl-hello-auth source package
+=============================
+
+This source package builds two artifacts from one Rust workspace:
+
+  * libpam-wsl-hello-auth   native PAM module (pam_wsl_hello.so), built
+                            for each buildd architecture;
+  * wsl-hello-auth-helper   Windows PE helper (WindowsHelloBridge.exe),
+                            cross-built for x86_64-pc-windows-gnu on
+                            every buildd architecture.
+
+Offline builds
+--------------
+Both builds run with CARGO_NET_OFFLINE=true and resolve crates.io
+dependencies from the vendor/ tree shipped in the orig tarball
+(`.cargo/config.toml` redirects crates-io to it). The Windows build
+additionally compiles the Rust standard library from source
+(-Z build-std): debian/prepare-rust.py assembles a private sysroot from
+the rust-1.93 source package and a union vendor directory merging the
+distro's packaged std sources with this tree's vendor/ (see
+debian/rules override_dh_auto_build).
+
+Regenerating vendor/
+--------------------
+After changing workspace dependencies:
+
+  1. update the manifests and Cargo.lock,
+  2. run `cargo vendor vendor` (network needed),
+  3. confirm `.cargo/config.toml` still points at vendor/ (missing ones
+     are recreated by debian/prepare-rust.py),
+  4. debian/patches may need rebasing if vendored sources changed.
+
+PAM configuration
+-----------------
+libpam-wsl-hello-auth ships an opt-in entry for pam-auth-update
+(usr/share/pam-configs/wsl-hello-auth); it is not enabled by default.
+The helper path and Windows mount point are read from
+/etc/pam_wsl_hello/config, which is site-specific and therefore not
+shipped; see README.md in the binary package.

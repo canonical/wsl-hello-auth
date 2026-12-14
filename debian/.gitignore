@@ -1,0 +1,11 @@
+/.rust-build/
+/.cargo-home/
+/.debhelper/
+/debhelper-build-stamp
+/files
+*.debhelper
+*.debhelper.log
+*.substvars
+/tmp
+/libpam-wsl-hello-auth/
+/wsl-hello-auth-helper/

@@ -1,0 +1,77 @@
+#!/usr/bin/make -f
+# Build both artifacts from the Rust workspace:
+#  - wsl_hello_pam   -> native PAM module for the buildd architecture
+#  - win_hello_bridge -> Windows PE, cross-built with build-std from the
+#    distro rust-1.93 source package and the mingw-w64 linker
+TARGET := x86_64-pc-windows-gnu
+MULTIARCH := $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
+CARGO := /usr/lib/rust-1.93/bin/cargo
+export RUSTC := /usr/lib/rust-1.93/bin/rustc
+export RUSTDOC := /usr/lib/rust-1.93/bin/rustdoc
+export CARGO_HOME := $(CURDIR)/debian/.cargo-home
+export CARGO_NET_OFFLINE := true
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER := x86_64-w64-mingw32-gcc
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 debian/prepare-rust.py
+	# PAM module: native build against the host standard library;
+	# crates resolve offline from the vendored tree.
+	$(CARGO) build -p wsl_hello_pam --release --offline --locked
+	# Windows helper: build-std is unstable. Bootstrap is explicit and
+	# limited to this command; the private sysroot and union vendor dir
+	# come from debian/.rust-build (see debian/prepare-rust.py).
+	RUSTC_BOOTSTRAP=1 RUSTC=$(CURDIR)/debian/.rust-build/rustc \
+	  $(CARGO) build -p win_hello_bridge -Z build-std=std,panic_unwind \
+	  --release --target $(TARGET) \
+	  --config $(CURDIR)/debian/.rust-build/source.toml --offline --locked
+
+override_dh_auto_test:
+	$(if $(filter nocheck,$(DEB_BUILD_OPTIONS)),true,$(CARGO) test -p wsl_hello_pam --offline --locked --lib)
+
+override_dh_auto_clean:
+	rm -rf target debian/.cargo-home debian/.rust-build
+
+override_dh_clean:
+	# The default dh_clean would delete vendor/<crate>/Cargo.toml.orig,
+	# invalidating vendored crate checksums; keep vendor/ out of it.
+	dh_clean -X vendor/
+
+override_dh_auto_install:
+	install -D -m 0644 target/release/libpam_wsl_hello.so \
+	  debian/libpam-wsl-hello-auth/usr/lib/$(MULTIARCH)/security/pam_wsl_hello.so
+	install -D -m 0755 target/$(TARGET)/release/WindowsHelloBridge.exe \
+	  debian/wsl-hello-auth-helper/usr/lib/wsl-hello-auth/WindowsHelloBridge.exe
+	install -D -m 0644 debian/libpam-wsl-hello-auth.pam-auth-update \
+	  debian/libpam-wsl-hello-auth/usr/share/pam-configs/wsl-hello-auth
+
+override_dh_install:
+	dh_install
+	# Ship complete license texts for every vendored crate linked into
+	# either artifact (vendor/ itself is not in the .debs). dh_install
+	# runs before dh_installdocs in the dh sequence, so files added here
+	# are safe from dh_installdocs' own directory handling.
+	set -e; for pkg in libpam-wsl-hello-auth wsl-hello-auth-helper; do \
+	  for lic in vendor/*/LICENSE-* vendor/*/license-*; do \
+	    [ -f "$$lic" ] || continue; \
+	    crate=$$(basename $$(dirname $$lic)); \
+	    install -D -m 0644 "$$lic" \
+	      debian/$$pkg/usr/share/doc/$$pkg/copyright.extra/$$crate/$$(basename $$lic); \
+	  done; \
+	  for crate in vendor/*/; do \
+	    name=$$(basename $$crate); \
+	    ls $$crate/LICENSE-* $$crate/license-* $$crate/COPYING* >/dev/null 2>&1 && continue; \
+	    decl=$$(sed -n 's/^license *= *"\(.*\)"/\1/p' $$crate/Cargo.toml.orig | head -1); \
+	    mkdir -p debian/$$pkg/usr/share/doc/$$pkg/copyright.extra/$$name; \
+	    { echo "$$name does not ship a license file in its crates.io package."; \
+	      echo "Its manifest declares license: $$decl"; \
+	      echo "Full license texts: https://crates.io/crates/$$name and its upstream repository."; } \
+	      > debian/$$pkg/usr/share/doc/$$pkg/copyright.extra/$$name/LICENSE.declared; \
+	  done; \
+	  install -D -m 0644 /usr/share/doc/rust-1.93-src/copyright \
+	    debian/$$pkg/usr/share/doc/$$pkg/copyright.rust-std; \
+	  cp /usr/src/rustc-1.93.1/COPYRIGHT \
+	    debian/$$pkg/usr/share/doc/$$pkg/COPYRIGHT.rust-std; \
+	done

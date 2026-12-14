@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if command -v pam-auth-update >/dev/null 2>&1; then
+        pam-auth-update --package
+    fi
+fi
+
+#DEBHELPER#

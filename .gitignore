@@ -3,3 +3,7 @@ target/
 
 build/
 uninstall.sh
+
+# Build-time vendoring for offline packaging builds
+vendor/
+.cargo/
