@@ -10,7 +10,7 @@ extern crate uuid;
 pub mod auth;
 pub mod bindings;
 
-use bindings::*;
+use crate::bindings::*;
 
 #[no_mangle]
 #[allow(unused_variables)]

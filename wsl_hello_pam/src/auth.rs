@@ -1,4 +1,4 @@
-use bindings::*;
+use crate::bindings::*;
 use libc::{c_char, c_int};
 use openssl;
 use openssl::hash::MessageDigest;
