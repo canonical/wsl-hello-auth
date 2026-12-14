@@ -4,6 +4,7 @@ mod authenticator;
 mod creator;
 
 mod error;
+mod sta;
 pub(crate) use error::FailureReason;
 
 const AUTHENTICATOR: &str = "authenticator";
@@ -12,6 +13,9 @@ const MODES: [&str; 2] = [AUTHENTICATOR, CREATOR];
 
 fn main() {
     use std::io::{Read, Write};
+
+    // Windows Hello's UI only progresses on a pumped STA.
+    sta::init_sta().ok();
 
     let mut args = std::env::args();
 
